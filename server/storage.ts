@@ -1,20 +1,25 @@
-import { type User, type InsertUser } from "@shared/schema";
+import { users, type User, type InsertUser, claims, type Claim, type InsertClaim } from "@shared/schema";
 import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  
+  // Claims
+  getClaims(): Promise<Claim[]>;
+  createClaim(claim: InsertClaim): Promise<Claim>;
 }
 
 export class MemStorage implements IStorage {
   private users: Map<string, User>;
+  private claims: Map<number, Claim>;
+  private currentClaimId: number;
 
   constructor() {
     this.users = new Map();
+    this.claims = new Map();
+    this.currentClaimId = 1;
   }
 
   async getUser(id: string): Promise<User | undefined> {
@@ -32,6 +37,29 @@ export class MemStorage implements IStorage {
     const user: User = { ...insertUser, id };
     this.users.set(id, user);
     return user;
+  }
+
+  async getClaims(): Promise<Claim[]> {
+    return Array.from(this.claims.values()).sort((a, b) => 
+      (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0)
+    );
+  }
+
+  async createClaim(insertClaim: InsertClaim): Promise<Claim> {
+    const id = this.currentClaimId++;
+    const claim: Claim = { 
+      ...insertClaim, 
+      id, 
+      createdAt: new Date(),
+      // Provide defaults for optional fields if they are missing (though they are nullable in schema)
+      voiceTranscript: insertClaim.voiceTranscript || null,
+      imageScore: insertClaim.imageScore || null,
+      riskScore: insertClaim.riskScore || null,
+      status: insertClaim.status || "received",
+      aiResponse: insertClaim.aiResponse || null
+    };
+    this.claims.set(id, claim);
+    return claim;
   }
 }
 
