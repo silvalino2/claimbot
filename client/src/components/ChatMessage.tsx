@@ -43,7 +43,15 @@ export function ChatMessage({ claim }: ChatMessageProps) {
               <div className="flex items-center justify-between gap-4">
                 <div className="flex items-center gap-2">
                    {getStatusIcon(claim.status)}
-                   <span className="capitalize font-medium text-xs text-gray-700">{claim.status}</span>
+                   <span className={cn(
+                     "capitalize font-bold text-xs px-1.5 py-0.5 rounded",
+                     claim.status === 'fast-track' ? "bg-green-100 text-green-700" :
+                     claim.status === 'flagged' ? "bg-red-100 text-red-700" :
+                     "bg-blue-100 text-blue-700"
+                   )}>
+                     {claim.status === 'fast-track' ? 'Fast-Track' : 
+                      claim.status === 'flagged' ? 'Flagged' : 'Manual Review'}
+                   </span>
                 </div>
                 {claim.claimType && (
                   <Badge variant="secondary" className="text-[10px] h-5 gap-1">
@@ -53,28 +61,46 @@ export function ChatMessage({ claim }: ChatMessageProps) {
                 )}
               </div>
 
-              {claim.confidenceScore !== null && (
-                <div className="space-y-1">
-                  <div className="flex justify-between text-[10px] text-gray-500">
-                    <span>Text Confidence</span>
-                    <span>{claim.confidenceScore}%</span>
+              {/* Trust Score / Image Score */}
+              <div className="pt-1 border-t border-gray-100 space-y-2">
+                {claim.type === 'voice' && claim.voiceTranscript && (
+                  <div className="bg-white/50 p-1.5 rounded text-[10px] border border-gray-200">
+                    <span className="font-bold block mb-0.5">Transcript:</span>
+                    <span className="italic text-gray-600">"{claim.voiceTranscript}"</span>
                   </div>
-                  <Progress value={claim.confidenceScore} className="h-1" />
+                )}
+
+                <div className="flex items-center justify-between text-[10px] font-bold">
+                  <span>Trust Score</span>
+                  <span className={cn(
+                    claim.confidenceScore! > 70 ? "text-green-600" : 
+                    claim.confidenceScore! < 40 ? "text-red-600" : "text-blue-600"
+                  )}>
+                    {claim.confidenceScore}%
+                  </span>
                 </div>
-              )}
+                <Progress 
+                  value={claim.confidenceScore} 
+                  className={cn(
+                    "h-1.5",
+                    claim.confidenceScore! > 70 ? "bg-green-100" : 
+                    claim.confidenceScore! < 40 ? "bg-red-100" : "bg-blue-100"
+                  )} 
+                />
+
+                {claim.imageScore !== null && (
+                  <div className="flex items-center justify-between text-[10px]">
+                    <span className="text-gray-500">Image Verification</span>
+                    <span className="font-mono">{claim.imageScore}%</span>
+                  </div>
+                )}
+              </div>
 
               {claim.feedback && (
-                <Badge 
-                  variant="outline" 
-                  className={cn(
-                    "text-[9px] h-4 font-normal",
-                    claim.feedback.toLowerCase().includes('clear') ? "border-green-200 bg-green-50 text-green-700" :
-                    claim.feedback.toLowerCase().includes('incomplete') ? "border-yellow-200 bg-yellow-50 text-yellow-700" :
-                    "border-red-200 bg-red-50 text-red-700"
-                  )}
-                >
+                <div className="text-[10px] bg-white p-1 rounded border border-gray-200 text-gray-600">
+                  <span className="font-bold">Recommendation: </span>
                   {claim.feedback}
-                </Badge>
+                </div>
               )}
 
               {claim.entities && (Object.values(claim.entities).some(v => !!v)) && (
