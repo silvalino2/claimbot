@@ -45,7 +45,7 @@ export class MemStorage implements IStorage {
     );
   }
 
-  async createClaim(insertClaim: InsertClaim): Promise<Claim> {
+  async createClaim(insertClaim: any): Promise<Claim> {
     const id = this.currentClaimId++;
     const claim: Claim = { 
       ...insertClaim, 

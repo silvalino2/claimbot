@@ -60,7 +60,7 @@ export async function registerRoutes(
         status: analysis.riskScore > 70 ? "flagged" : "processing",
         aiResponse: analysis.aiResponse,
         feedback: analysis.feedback
-      });
+      } as any);
 
       res.json(claim);
     } catch (err) {
@@ -90,7 +90,7 @@ export async function registerRoutes(
         riskScore,
         status: "processing",
         aiResponse: `Voice processed. Transcript: "${transcript}".`
-      });
+      } as any);
 
       res.json(claim);
     } catch (err) {
@@ -114,7 +114,7 @@ export async function registerRoutes(
         riskScore,
         status: "processing",
         aiResponse: "Image analysis complete. Damage detected."
-      });
+      } as any);
 
       res.json(claim);
     } catch (err) {
