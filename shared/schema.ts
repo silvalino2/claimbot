@@ -5,12 +5,16 @@ import { z } from "zod";
 export const claims = pgTable("claims", {
   id: serial("id").primaryKey(),
   type: text("type").notNull(), // 'text', 'voice', 'image'
-  content: text("content").notNull(), // The text message or file URL/path
+  claimType: text("claim_type"), // 'accident', 'theft', 'damage'
+  entities: jsonb("entities").$type<{ date?: string; location?: string; asset?: string }>(),
+  content: text("content").notNull(), 
   voiceTranscript: text("voice_transcript"),
   imageScore: integer("image_score"),
   riskScore: integer("risk_score"),
-  status: text("status").notNull().default("received"), // 'received', 'analyzed', 'flagged', 'approved'
-  aiResponse: text("ai_response"), // The bot's reply text
+  confidenceScore: integer("confidence_score"), // Text confidence 0-100
+  status: text("status").notNull().default("received"), 
+  aiResponse: text("ai_response"), 
+  feedback: text("feedback"), // "Clear description" etc.
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -20,8 +24,12 @@ export const insertClaimSchema = createInsertSchema(claims).omit({
   voiceTranscript: true, 
   imageScore: true, 
   riskScore: true, 
+  confidenceScore: true,
   status: true,
-  aiResponse: true 
+  aiResponse: true,
+  claimType: true,
+  entities: true,
+  feedback: true
 });
 
 export type Claim = typeof claims.$inferSelect;

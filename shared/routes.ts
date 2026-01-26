@@ -23,7 +23,6 @@ export const api = {
         200: z.array(z.custom<typeof claims.$inferSelect>()),
       },
     },
-    // Specialized endpoints as requested
     processText: {
       method: "POST" as const,
       path: "/api/claims/text",
@@ -38,7 +37,6 @@ export const api = {
     processVoice: {
       method: "POST" as const,
       path: "/api/claims/voice",
-      // input will be FormData (handled in implementation), schema validates fields
       input: z.any(), 
       responses: {
         200: z.custom<typeof claims.$inferSelect>(),
@@ -48,7 +46,6 @@ export const api = {
     processImage: {
       method: "POST" as const,
       path: "/api/claims/image",
-      // input will be FormData
       input: z.any(),
       responses: {
         200: z.custom<typeof claims.$inferSelect>(),
