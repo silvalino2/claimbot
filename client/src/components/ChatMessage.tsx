@@ -1,20 +1,16 @@
 import { cn } from "@/lib/utils";
 import { type Claim } from "@shared/schema";
 import { format } from "date-fns";
-import { CheckCheck, Mic, FileImage, AlertTriangle, ShieldCheck, Clock } from "lucide-react";
+import { CheckCheck, Mic, FileImage, AlertTriangle, ShieldCheck, Clock, Car, Shield, Wrench, Info } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
 
 interface ChatMessageProps {
   claim: Claim;
 }
 
 export function ChatMessage({ claim }: ChatMessageProps) {
-  const isUser = true; // In this demo, user sends the claim initially. But wait, bot reply is separate?
-  // Actually, the schema has `content` (user input) and `aiResponse` (bot output).
-  // We can render TWO bubbles if both exist, or treat the claim object as a conversation turn.
-  // Design decision: We'll render the User's input first, and if there's an AI response, render that below it.
-  
   return (
     <div className="flex flex-col gap-2 mb-4">
       {/* User Message Bubble */}
@@ -42,24 +38,65 @@ export function ChatMessage({ claim }: ChatMessageProps) {
           )}>
             <div className="font-bold text-primary mb-1 text-xs">ClaimBot AI</div>
             
-            {/* Status Card inside Bot Message */}
-            <div className="bg-gray-50 rounded p-2 mb-2 border border-gray-100">
+            {/* AI Insights Card */}
+            <div className="bg-gray-50 rounded p-2 mb-2 border border-gray-100 space-y-2">
               <div className="flex items-center justify-between gap-4">
                 <div className="flex items-center gap-2">
                    {getStatusIcon(claim.status)}
                    <span className="capitalize font-medium text-xs text-gray-700">{claim.status}</span>
                 </div>
-                {claim.riskScore !== null && (
-                  <Badge variant={claim.riskScore > 50 ? "destructive" : "outline"} className="text-[10px] h-5">
-                    Risk: {claim.riskScore}/100
+                {claim.claimType && (
+                  <Badge variant="secondary" className="text-[10px] h-5 gap-1">
+                    {getClaimTypeIcon(claim.claimType)}
+                    {claim.claimType}
                   </Badge>
                 )}
               </div>
-              
-              {claim.imageScore !== null && (
-                <div className="mt-2 text-xs text-gray-500 flex justify-between">
-                  <span>Damage Assess:</span>
-                  <span className="font-mono font-bold">{claim.imageScore}%</span>
+
+              {claim.confidenceScore !== null && (
+                <div className="space-y-1">
+                  <div className="flex justify-between text-[10px] text-gray-500">
+                    <span>Text Confidence</span>
+                    <span>{claim.confidenceScore}%</span>
+                  </div>
+                  <Progress value={claim.confidenceScore} className="h-1" />
+                </div>
+              )}
+
+              {claim.feedback && (
+                <Badge 
+                  variant="outline" 
+                  className={cn(
+                    "text-[9px] h-4 font-normal",
+                    claim.feedback.toLowerCase().includes('clear') ? "border-green-200 bg-green-50 text-green-700" :
+                    claim.feedback.toLowerCase().includes('incomplete') ? "border-yellow-200 bg-yellow-50 text-yellow-700" :
+                    "border-red-200 bg-red-50 text-red-700"
+                  )}
+                >
+                  {claim.feedback}
+                </Badge>
+              )}
+
+              {claim.entities && (Object.values(claim.entities).some(v => !!v)) && (
+                <div className="pt-1 border-t border-gray-100 grid grid-cols-1 gap-1">
+                  {claim.entities.date && (
+                    <div className="flex items-center gap-1 text-[10px] text-gray-600">
+                      <Clock className="w-2.5 h-2.5" />
+                      <span>Date: {claim.entities.date}</span>
+                    </div>
+                  )}
+                  {claim.entities.location && (
+                    <div className="flex items-center gap-1 text-[10px] text-gray-600">
+                      <Info className="w-2.5 h-2.5" />
+                      <span>Loc: {claim.entities.location}</span>
+                    </div>
+                  )}
+                  {claim.entities.asset && (
+                    <div className="flex items-center gap-1 text-[10px] text-gray-600">
+                      <Car className="w-2.5 h-2.5" />
+                      <span>Asset: {claim.entities.asset}</span>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -78,6 +115,15 @@ export function ChatMessage({ claim }: ChatMessageProps) {
       )}
     </div>
   );
+}
+
+function getClaimTypeIcon(type: string) {
+  switch (type) {
+    case 'accident': return <Car className="w-3 h-3" />;
+    case 'theft': return <Shield className="w-3 h-3" />;
+    case 'damage': return <Wrench className="w-3 h-3" />;
+    default: return null;
+  }
 }
 
 function renderUserContent(claim: Claim) {

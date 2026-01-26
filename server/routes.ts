@@ -4,6 +4,12 @@ import { storage } from "./storage";
 import { api } from "@shared/routes";
 import multer from "multer";
 import { z } from "zod";
+import OpenAI from "openai";
+
+const openai = new OpenAI({
+  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
+  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+});
 
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -23,29 +29,37 @@ export async function registerRoutes(
     try {
       const { text } = api.claims.processText.input.parse(req.body);
       
-      // Mock AI Logic for Text
-      // Simple keyword detection
-      const lowerText = text.toLowerCase();
-      let riskScore = 10;
-      let status = "approved";
-      let aiResponse = "Claim received. Low risk detected. Processing for approval.";
+      // AI Logic for Text Analysis
+      const response = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [
+          {
+            role: "system",
+            content: `You are an insurance claim analyzer. Analyze the following claim description and return a JSON object with:
+            - claimType: one of 'accident', 'theft', 'damage'
+            - entities: { date: string, location: string, asset: string }
+            - confidenceScore: integer (0-100)
+            - feedback: string (e.g. 'Clear description', 'Incomplete description', 'Vague description')
+            - riskScore: integer (0-100)
+            - aiResponse: a friendly response to the user summarizing what was found and next steps.`
+          },
+          { role: "user", content: text }
+        ],
+        response_format: { type: "json_object" }
+      });
 
-      if (lowerText.includes("crash") || lowerText.includes("accident")) {
-        riskScore = 85;
-        status = "flagged";
-        aiResponse = "Claim flagged for high risk. Our team will review the details shortly.";
-      } else if (lowerText.includes("stolen") || lowerText.includes("theft")) {
-        riskScore = 60;
-        status = "processing";
-        aiResponse = "Theft claim initiated. Please provide a police report number.";
-      }
-
+      const analysis = JSON.parse(response.choices[0].message.content || "{}");
+      
       const claim = await storage.createClaim({
         type: "text",
         content: text,
-        riskScore,
-        status,
-        aiResponse
+        claimType: analysis.claimType,
+        entities: analysis.entities,
+        confidenceScore: analysis.confidenceScore,
+        riskScore: analysis.riskScore,
+        status: analysis.riskScore > 70 ? "flagged" : "processing",
+        aiResponse: analysis.aiResponse,
+        feedback: analysis.feedback
       });
 
       res.json(claim);
@@ -53,7 +67,8 @@ export async function registerRoutes(
       if (err instanceof z.ZodError) {
         res.status(400).json({ message: "Invalid input", details: err.errors });
       } else {
-        res.status(500).json({ message: "Internal server error" });
+        console.error("AI Analysis Error:", err);
+        res.status(500).json({ message: "Error analyzing claim" });
       }
     }
   });
@@ -65,34 +80,16 @@ export async function registerRoutes(
         return res.status(400).json({ message: "No audio file uploaded" });
       }
 
-      // Mock AI Logic for Voice
-      // We simulate a transcript based on file size or random choice
-      const mockTranscripts = [
-        "I was driving on the highway and someone hit me from behind.",
-        "My car won't start, I think the engine is flooded.",
-        "Someone scratched my car while it was parked at the mall."
-      ];
-      const transcript = mockTranscripts[Math.floor(Math.random() * mockTranscripts.length)];
-      
-      const riskScore = Math.floor(Math.random() * 100);
-      let status = "processing";
-      let aiResponse = `Voice processed. Transcript: "${transcript}". Risk Score: ${riskScore}.`;
-
-      if (riskScore > 80) {
-        status = "flagged";
-        aiResponse += " High risk detected, flagging for review.";
-      } else {
-        status = "approved";
-        aiResponse += " Claim looks good.";
-      }
-
+      // Mock AI Logic for Voice (as requested to keep lightweight)
+      const transcript = "Someone scratched my car while it was parked at the mall.";
+      const riskScore = 45;
       const claim = await storage.createClaim({
         type: "voice",
         content: "Audio Note (" + req.file.originalname + ")",
         voiceTranscript: transcript,
         riskScore,
-        status,
-        aiResponse
+        status: "processing",
+        aiResponse: `Voice processed. Transcript: "${transcript}".`
       });
 
       res.json(claim);
@@ -108,28 +105,15 @@ export async function registerRoutes(
         return res.status(400).json({ message: "No image file uploaded" });
       }
 
-      // Mock AI Logic for Image
-      const imageScore = Math.floor(Math.random() * 100); // 0-100 damage score
-      const riskScore = Math.floor(Math.random() * 100);
-      
-      let aiResponse = `Image analysis complete. Damage Score: ${imageScore}/100. Risk Score: ${riskScore}.`;
-      
-      let status = "processing";
-      if (imageScore > 90) {
-         aiResponse += " Total loss likely.";
-         status = "flagged";
-      } else if (riskScore < 20) {
-         aiResponse += " Minor damage, auto-approval candidate.";
-         status = "approved";
-      }
-
+      const imageScore = 75;
+      const riskScore = 30;
       const claim = await storage.createClaim({
         type: "image",
         content: "Image Evidence (" + req.file.originalname + ")",
         imageScore,
         riskScore,
-        status,
-        aiResponse
+        status: "processing",
+        aiResponse: "Image analysis complete. Damage detected."
       });
 
       res.json(claim);
@@ -137,17 +121,6 @@ export async function registerRoutes(
       res.status(500).json({ message: "Error processing image claim" });
     }
   });
-
-  // Seed Data
-  if ((await storage.getClaims()).length === 0) {
-    await storage.createClaim({
-      type: "text",
-      content: "Welcome to ClaimBot AI! How can I help you today?",
-      status: "system",
-      aiResponse: "I am ready to process your insurance claims. You can send text, voice notes, or photos.",
-      riskScore: 0,
-    });
-  }
 
   return httpServer;
 }

@@ -51,12 +51,15 @@ export class MemStorage implements IStorage {
       ...insertClaim, 
       id, 
       createdAt: new Date(),
-      // Provide defaults for optional fields if they are missing (though they are nullable in schema)
       voiceTranscript: insertClaim.voiceTranscript || null,
       imageScore: insertClaim.imageScore || null,
       riskScore: insertClaim.riskScore || null,
+      confidenceScore: insertClaim.confidenceScore || null,
       status: insertClaim.status || "received",
-      aiResponse: insertClaim.aiResponse || null
+      aiResponse: insertClaim.aiResponse || null,
+      claimType: insertClaim.claimType || null,
+      entities: insertClaim.entities || null,
+      feedback: insertClaim.feedback || null
     };
     this.claims.set(id, claim);
     return claim;
